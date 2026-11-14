@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 校园空教室查询系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="register-page">
+    <div class="login-container">
+        <div class="login-box">
+            <h1>校园空教室查询系统</h1>
+            <h2>开启校园学习生活</h2><p class="muted">创建账号，预约教室并管理你的学习安排。</p>
+            <form id="registerForm">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" autocomplete="new-password" minlength="8" placeholder="至少 8 位" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">手机号</label>
+                    <input type="tel" autocomplete="tel" id="phone" name="phone">
+                </div>
+                <button type="submit" class="btn btn-primary">注册</button>
+                <div class="form-footer">
+                    <span>已有账号？</span>
+                    <a href="login.html">立即登录</a>
+                </div>
+            </form>
+            <div class="back-home">
+                <a href="index.html">返回首页</a>
+            </div>
+        </div>
+    </div>
+    <script src="js/api.js"></script>
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const phone = document.getElementById('phone').value;
+
+            try {
+                const result = await api.post('/api/user/register', { username, password, phone });
+                if (result.code === 200) {
+                    alert('注册成功！请登录');
+                    window.location.href = 'login.html';
+                } else {
+                    alert(result.message || '注册失败');
+                }
+            } catch (error) {
+                alert('注册失败：' + error.message);
+            }
+        });
+    </script>
+</body>
+</html>

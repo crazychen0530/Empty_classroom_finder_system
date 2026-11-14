@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>实际课表 · 校园空间</title><link rel="stylesheet" href="css/style.css"></head>
+<body>
+<header class="header"><div class="container"><h1>校园空教室查询系统</h1><nav class="nav"><a href="index.html">空教室查询</a><a href="schedule.html" class="active">实际课表</a><a href="frequent.html">常去教室</a><a href="reservation.html">我的预约</a><a id="adminLink" href="admin.html" style="display:none">管理后台</a><span id="userInfo"></span><a id="logoutBtn" href="#" style="display:none">退出</a></nav></div></header>
+<main class="main"><div class="container">
+<section class="hero"><div><span class="eyebrow">CAMPUS / TIMETABLE</span><h2>每一天，都安排清楚。</h2><p>按实际日期查看课程，已应用单双周、分段教学周与学校调休规则。</p></div><div class="hero-note">先看课程，再安排学习<br><small>课表未覆盖不代表教室空闲</small></div></section>
+<section class="search-section"><div class="section-heading"><h2>查询课程安排</h2><div><button id="previousDay" type="button" class="btn btn-secondary btn-sm" aria-label="查询前一天">← 前一天</button> <button id="today" type="button" class="btn btn-secondary btn-sm">今天</button> <button id="nextDay" type="button" class="btn btn-secondary btn-sm" aria-label="查询后一天">后一天 →</button></div></div>
+<form id="scheduleForm"><div class="form-row"><div class="form-group"><label for="date">查询日期</label><input type="date" id="date" required></div><div class="form-group"><label for="roomNumber">教室号（可选）</label><input id="roomNumber" placeholder="例如 060101" maxlength="20"></div><div class="filter-actions"><button id="scheduleSearch" class="btn btn-primary">查询课表</button></div></div></form></section>
+<div class="results-heading"><h3 id="scheduleHeading">课程安排</h3><span id="scheduleSummary" class="muted" role="status"></span></div>
+<div id="scheduleResults" class="data-table-container" aria-busy="true"><div class="loading">正在读取当天课程…</div></div>
+</div></main><script src="js/api.js"></script><script src="js/auth.js"></script><script src="js/schedule.js"></script>
+</body></html>

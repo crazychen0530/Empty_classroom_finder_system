@@ -1,0 +1,11 @@
+.git
+runtime
+archive
+third_party
+backend/target
+vision/build
+.env
+.env.*
+backend/src/main/resources/application-local.yml
+**/__pycache__
+**/node_modules

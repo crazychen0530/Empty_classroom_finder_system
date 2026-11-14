@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>设备与课表接入 · 校园空间</title><link rel="stylesheet" href="css/style.css"></head><body>
+<header class="header"><div class="container"><h1>设备与课表接入</h1><nav class="nav"><a href="index.html">教室查询</a><a href="admin.html">基础管理</a><a href="integration.html" class="active">设备与课表</a><a href="schedule.html">实际课表</a><span id="userInfo"></span><a id="logoutBtn" href="#">退出</a></nav></div></header>
+<main class="main"><div class="container integration-layout">
+<div class="hero"><div><span class="eyebrow">CAMPUS / INTEGRATION</span><h2>校园运行，从这里管理。</h2><p>连接摄像头、维护学校校历、导入实际课程，让教室状态有据可查。</p></div></div><div class="integration-tabs" role="tablist" aria-label="接入管理功能">
+<button id="tab-cameras" role="tab" aria-controls="panel-cameras" aria-selected="true" data-panel="cameras">摄像头设备</button>
+<button id="tab-terms" role="tab" aria-controls="panel-terms" aria-selected="false" tabindex="-1" data-panel="terms">学期与作息</button>
+<button id="tab-imports" role="tab" aria-controls="panel-imports" aria-selected="false" tabindex="-1" data-panel="imports">课表导入</button></div><p id="message" role="status" class="form-message"></p>
+<section class="search-section" id="panel-terms" role="tabpanel" aria-labelledby="tab-terms" tabindex="0" hidden><h2>学期与作息</h2><p class="muted">周次以第一教学周的周一为基准。创建前请核对学校校历；示例作息需要按学校实际调整。</p>
+<form id="termForm"><div class="form-row"><div class="form-group"><label for="termSelect">已有学期</label><select id="termSelect"><option value="">新建学期</option></select></div><div class="form-group"><label for="termName">学期名称</label><input id="termName" placeholder="2026—2027 第一学期" required maxlength="100"></div><div class="form-group"><label for="termStart">第一教学周周一</label><input type="date" id="termStart" required></div><div class="form-group"><label for="termWeeks">教学周数</label><input type="number" id="termWeeks" min="1" max="60" value="20" required></div></div>
+<div class="form-row"><div class="form-group"><label for="periods">节次时间（每行：节次 开始 结束）</label><textarea id="periods" rows="8" required>1 08:00 08:45
+2 08:55 09:40
+3 10:00 10:45
+4 10:55 11:40
+5 14:00 14:45
+6 14:55 15:40
+7 16:00 16:45
+8 16:55 17:40
+9 19:00 19:45
+10 19:55 20:40</textarea></div><div class="form-group"><label for="exceptions">停课 / 调休（可选）</label><textarea id="exceptions" rows="8" placeholder="2026-10-01 停课&#10;2026-10-10 2026-10-07"></textarea><p class="muted">第二行示例：10 月 10 日按 10 月 7 日的教学周和星期上课。原日期若停课，另加停课行。修改校历会重新展开已导入的课程；修改节次时间后需撤销旧批次再导入。</p></div></div><button class="btn btn-primary">保存学期配置</button></form></section>
+<section class="search-section" id="panel-imports" role="tabpanel" aria-labelledby="tab-imports" tabindex="0" hidden><h2>课表导入</h2><p class="muted">支持 CSV / XLS / XLSX / HTML 列表及常见字段 JSON。不同学校表头可映射；矩阵、PDF、图片和 ICS 请先转成列表模板。无明确时间地点的课程会报错。</p><p><a href="templates/timetable.csv" download>下载 CSV 模板</a></p><form id="importForm"><div class="form-row"><div class="form-group"><label for="importTerm">导入学期</label><select id="importTerm" required></select></div><div class="form-group"><label for="file">课表文件（最多 5 MB）</label><input type="file" id="file" accept=".csv,.xls,.xlsx,.html,.htm,.json" required></div><div class="form-group"><label for="encoding">文本编码</label><select id="encoding"><option>UTF-8</option><option>GB18030</option></select></div></div><details><summary>学校格式适配：表头与教室别名</summary><div class="form-row"><div class="form-group"><label for="columns">表头映射（标准字段=文件列名）</label><textarea id="columns" rows="5" placeholder="course=科目名称&#10;room=教学地点&#10;weekday=星期几&#10;weeks=教学周&#10;periods=上课节次"></textarea></div><div class="form-group"><label for="roomAliases">教室别名（原地点=系统教室号）</label><textarea id="roomAliases" rows="5" placeholder="六号楼101=060101"></textarea><p class="muted">教室号保留前导零；映射只接受系统中已存在的教室。</p></div></div></details><button class="btn btn-primary">解析并预览</button></form>
+<div id="preview" aria-live="polite"></div><button id="commit" class="btn btn-primary" disabled>确认导入</button><h3>导入记录</h3><div id="batches" class="data-table-container"></div></section>
+<section class="search-section" id="panel-cameras" role="tabpanel" aria-labelledby="tab-cameras" tabindex="0"><h2>摄像头接入</h2>
+<p class="muted">每间教室绑定一路摄像头。检测端部署在能访问摄像头的电脑上，视频由检测端拉取，后端接收人数与设备状态。优先使用 H.264 子码流；网页直播链接不等于视频流地址。</p>
+<div class="overview" aria-label="设备概览"><div class="metric"><span class="metric-label">已登记设备</span><strong id="deviceTotal">—</strong></div><div class="metric"><span class="metric-label">正在取流</span><strong id="deviceLive">—</strong></div><div class="metric"><span class="metric-label">需要关注</span><strong id="deviceAttention">—</strong></div></div>
+<details id="cameraEditor" class="editor-panel"><summary id="cameraEditorTitle">＋ 登记新摄像头</summary><p class="muted">先绑定教室与视频源，保存后在检测机上运行连接检查。</p><form id="cameraForm"><div class="form-row">
+<div class="form-group"><label for="cameraName">设备名称</label><input id="cameraName" required maxlength="100"></div>
+<div class="form-group"><label for="room">教室号</label><input id="room" required placeholder="060101"></div>
+<div class="form-group"><label for="cameraMode">接入方式</label><select id="cameraMode"><option value="DIRECT">直接视频流 / USB</option><option value="ONVIF">ONVIF 查询取流地址</option></select></div></div>
+<details><summary>根据品牌生成 RTSP 地址</summary><div class="form-row">
+<div class="form-group"><label for="cameraVendor">品牌</label><select id="cameraVendor"><option value="HIKVISION">海康威视</option><option value="DAHUA">大华</option><option value="AXIS">Axis</option></select></div>
+<div class="form-group"><label for="cameraHost">IP / 主机名</label><input id="cameraHost" placeholder="192.168.1.64"></div>
+<div class="form-group"><label for="cameraPort">RTSP 端口</label><input id="cameraPort" type="number" min="1" max="65535" value="554"></div>
+<div class="form-group"><label for="cameraChannel">通道号</label><input id="cameraChannel" type="number" min="1" max="256" value="1"></div>
+<div class="form-group"><label for="cameraStream">码流（海康 / 大华）</label><select id="cameraStream"><option value="1">子码流</option><option value="0">主码流</option></select></div></div>
+<button id="makeCameraUrl" type="button" class="btn btn-secondary">生成地址并填入</button><p class="muted">模板需与设备设置核对。Axis 使用 H.264；ONVIF 方式请直接填写设备服务地址。</p></details>
+<div class="form-row"><div class="form-group"><label for="source">视频源 / ONVIF 服务地址</label><input id="source" required autocomplete="off" placeholder="0、rtsp://主机/路径 或 http://主机/onvif/device_service"><p id="sourceHint" class="muted">账号密码建议在下方单独填写。修改设备时，地址留空保留原配置。</p></div></div>
+<div class="form-row"><div class="form-group"><label for="cameraUser">摄像头用户名</label><input id="cameraUser" autocomplete="off" maxlength="256"></div>
+<div class="form-group"><label for="cameraPassword">摄像头密码（修改时留空保留）</label><input id="cameraPassword" type="password" autocomplete="new-password" maxlength="256"></div>
+<div class="form-group"><label for="cameraProfile">ONVIF Profile Token（可选）</label><input id="cameraProfile" maxlength="256" placeholder="留空优先选择低分辨率 H.264"></div></div>
+<details><summary>高级连接设置</summary><div class="form-row"><div class="form-group"><label for="cameraTransport">RTSP 传输</label><select id="cameraTransport"><option value="tcp">TCP（默认，便于穿过防火墙）</option><option value="udp">UDP（同网段低延迟）</option></select></div>
+<div class="form-group"><label for="cameraOpenTimeout">连接超时（毫秒）</label><input id="cameraOpenTimeout" type="number" min="1000" max="30000" value="5000"></div>
+<div class="form-group"><label for="cameraReadTimeout">读取超时（毫秒）</label><input id="cameraReadTimeout" type="number" min="1000" max="30000" value="5000"></div></div></details>
+<p><label><input id="clearCameraCredentials" type="checkbox">清除已有摄像头账号密码</label></p>
+<button id="saveCamera" class="btn btn-primary">注册摄像头</button> <button id="cancelCameraEdit" type="button" class="btn btn-secondary" hidden>取消修改</button></form></details>
+<pre id="deviceSecret" class="secret-output" hidden></pre><pre id="cameraProbe" class="secret-output" hidden></pre>
+<p class="muted">“连接检查”生成检测端命令，只解码一帧，不上报人数。状态每 10 秒刷新；ONVIF、自动重连和配置热更新使用 Python 检测端。现有 C++ 检测端支持直接视频流，修改配置后需重启。</p>
+<div class="device-toolbar"><h3>已登记设备</h3><div class="form-group"><label for="deviceQuery">搜索设备</label><input id="deviceQuery" type="search" placeholder="设备名称 / 教室号"></div><button class="btn btn-secondary" id="refreshCameras" type="button">刷新状态</button></div><p id="deviceUpdated" class="muted" role="status"></p><div id="cameras" class="device-grid"><div class="loading">正在读取设备状态…</div></div></section>
+</div></main><script src="js/api.js"></script><script src="js/auth.js"></script><script src="js/integration.js"></script><script src="js/cameras.js"></script><script src="js/integration-tabs.js"></script></body></html>

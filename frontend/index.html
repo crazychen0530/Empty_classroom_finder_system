@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>空教室查询 - 校园空教室查询系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="query-page">
+    <header class="header">
+        <div class="container">
+            <h1>校园空教室查询系统</h1>
+            <nav class="nav">
+                <a href="index.html" class="active">空教室查询</a>
+                <a href="schedule.html">实际课表</a>
+                <a href="frequent.html">常去教室</a>
+                <a href="reservation.html">我的预约</a>
+                <a href="#" id="adminLink" style="display:none;">管理后台</a>
+                <span id="userInfo"></span>
+                <a href="#" id="logoutBtn" style="display:none;">退出</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <section class="hero"><div><span class="eyebrow">CAMPUS / STUDY SPACE</span><h2>给专注，找一个位置。</h2><p>从课表和最新检测数据出发，找到适合自习、讨论与小组学习的教室。</p></div><div class="hero-note">你的下一段专注时间<br><small>从一间合适的教室开始</small></div></section>
+            <div class="overview" aria-label="当前筛选结果概览"><div class="metric metric-accent"><span class="metric-label">候选教室</span><strong id="metricRooms">—</strong><small>已排除当前课程与预约占用</small></div><div class="metric"><span class="metric-label">有实时检测</span><strong id="metricLive">—</strong><small>人数数据在有效期内</small></div><div class="metric"><span class="metric-label">课表待完善</span><strong id="metricUnknown">—</strong><small>需结合现场情况确认</small></div></div>
+<div id="systemStatus" class="system-status" role="status" aria-live="polite">正在检查服务连接…</div>
+            <div class="search-section">
+                <div class="section-heading"><h2>筛选教室</h2><span class="muted">按你的学习需求缩小范围</span></div>
+                <form id="searchForm" class="search-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="campus">校区</label>
+                            <select id="campus" name="campus">
+                                <option value="">全部校区</option>
+                                <option value="东区">东校区</option>
+                                <option value="西区">西校区</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="building">教学楼</label>
+                            <select id="building" name="building">
+                                <option value="">全部教学楼</option>
+                                <option value="30号楼">30号楼</option>
+                                <option value="31号楼">31号楼</option>
+                                <option value="20号楼">20号楼</option>
+                                <option value="6号楼">6号楼</option>
+                                <option value="12号楼">12号楼</option>
+                                <option value="13号楼">13号楼</option>
+                                <option value="16号楼">16号楼</option>
+                                <option value="17号楼">17号楼</option>
+                                <option value="19号楼">19号楼</option>
+                                <option value="25号楼">25号楼</option>
+                                <option value="22号楼">22号楼</option>
+                                <option value="15号楼">15号楼</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="floor">楼层</label>
+                            <select id="floor" name="floor">
+                                <option value="">全部楼层</option>
+                                <option value="1">1楼</option>
+                                <option value="2">2楼</option>
+                                <option value="3">3楼</option>
+                                <option value="4">4楼</option>
+                                <option value="5">5楼</option>
+                                <option value="6">6楼</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="minCapacity">最小容量</label>
+                            <select id="minCapacity" name="minCapacity">
+                                <option value="">不限</option>
+                                <option value="30">30人以上</option>
+                                <option value="40">40人以上</option>
+                                <option value="50">50人以上</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="maxOccupancyRate">最高占用率（%）</label>
+                            <input type="number" id="maxOccupancyRate" name="maxOccupancyRate" placeholder="不限，如 30" min="0" max="100">
+                        </div>
+                        <div class="filter-actions">
+                            <button type="submit" class="btn btn-primary">查询教室</button><button id="resetFilters" type="button" class="btn btn-secondary">重置</button>
+                        </div>
+                    </div>
+                </form><p class="muted filter-note">人数为人脸检测参考值；“待检测”不代表无人。设置最高占用率时，仅返回有有效检测数据的教室。</p>
+            </div>
+
+            <div class="results-section">
+                <div class="results-heading"><h3>候选教室</h3><span id="resultSummary" class="muted"></span></div>
+                <div class="results-toolbar"><div class="form-group"><label for="roomQuery">在结果中搜索</label><input type="search" id="roomQuery" placeholder="教室号 / 教学楼" autocomplete="off"></div><div class="form-group"><label for="roomSort">排序方式</label><select id="roomSort"><option value="room">按教室号</option><option value="count">人数从少到多</option><option value="capacity">容量从大到小</option></select></div><span class="muted result-caption">人数与课表状态分别展示</span></div>
+<div id="results" class="classroom-grid" aria-busy="true">
+                    <div class="loading">正在加载教室…</div>
+                </div>
+                <div id="pagination" class="pagination"></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="modal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-label="预约教室">
+            <button type="button" class="close" aria-label="关闭预约窗口">&times;</button>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/search.js"></script>
+</body>
+</html>

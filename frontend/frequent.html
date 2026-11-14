@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>常去教室 - 校园空教室查询系统</title>
+    <link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1>校园空教室查询系统</h1>
+            <nav class="nav">
+                <a href="index.html">空教室查询</a>
+                <a href="schedule.html">实际课表</a>
+                <a href="frequent.html" class="active">常去教室</a>
+                <a href="reservation.html">我的预约</a>
+                <a href="#" id="adminLink" style="display:none;">管理后台</a>
+                <span id="userInfo"></span>
+                <a href="#" id="logoutBtn" style="display:none;">退出</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="container">
+            <div class="page-header">
+                <div class="frequent-header">
+                    <div><span class="eyebrow">MY / STUDY SPACES</span><h2>我常去的教室</h2><p class="muted">留住熟悉的学习空间，下次查找更方便。</p></div>
+                </div>
+            </div>
+
+            <div id="frequentList" class="classroom-grid">
+                <div class="loading">加载中...</div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        auth.checkAuth();
+
+        async function loadFrequentClassrooms() {
+            if (!auth.isLoggedIn()) {
+                alert('请先登录');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const result = await api.get('/api/reservation/frequent');
+                if (result.code === 200) {
+                    renderFrequentClassrooms(result.data);
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                document.getElementById('frequentList').innerHTML = '<div class="empty">暂无常去教室记录</div>';
+            }
+        }
+
+        function renderFrequentClassrooms(classrooms) {
+            const container = document.getElementById('frequentList');
+            if (!classrooms || classrooms.length === 0) {
+                container.innerHTML = '<div class="empty">您还没有常去的教室，去预约几节课吧！</div>';
+                return;
+            }
+
+            container.innerHTML = classrooms.map(room => `
+                <div class="classroom-card">
+                    <div class="classroom-header">
+                        <h4>${room.roomNumber}</h4>
+                        <span class="visit-count">访问${room.visitCount}次</span>
+                    </div>
+                    <div class="classroom-info">
+                        <p><strong>教学楼：</strong>${uiEscape(room.building)}</p>
+                        <p><strong>楼层：</strong>${room.floor}楼</p>
+                        <p><strong>容量：</strong>${room.capacity}人</p>
+                        <p><strong>当前人数：</strong><span id="count-${room.id}">${room.currentCount == null ? '待检测' : room.currentCount}</span>人</p>
+                    </div>
+                    <div class="classroom-actions">
+                        <button class="btn btn-secondary" onclick="checkPeopleCount('${room.roomNumber}', ${room.id})">查看人数</button>
+                        <button class="btn btn-primary" onclick="showReserveModal(${room.id}, '${room.roomNumber}', ${room.capacity})">预约</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function checkPeopleCount(roomNumber, roomId) {
+            try {
+                const result = await api.get('/api/peoplecount?roomNumber=' + roomNumber);
+                if (result.code === 200) {
+                    document.getElementById('count-' + roomId).textContent = result.data.count == null ? '待检测' : result.data.count;
+                    alert('教室 ' + roomNumber + ' 当前人数：' + (result.data.count == null ? '待检测' : result.data.count + '人'));
+                }
+            } catch (error) {
+                alert('获取人数失败：' + error.message);
+            }
+        }
+
+        function showReserveModal(roomId, roomNumber, capacity) {
+            if (!auth.isLoggedIn()) {
+                alert('请先登录');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.style.display = 'block';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <span class="close" onclick="this.parentElement.parentElement.remove()">&times;</span>
+                    <h3>预约教室 - ${roomNumber}</h3>
+                    <form id="reserveForm">
+                        <div class="form-group">
+                            <label>预约日期</label>
+                            <input type="date" id="reserveDate" value="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]}" required>
+                        </div>
+                        <div class="form-group">
+                            <label>开始时间</label>
+                            <input type="time" id="startTime" value="09:00" required>
+                        </div>
+                        <div class="form-group">
+                            <label>结束时间</label>
+                            <input type="time" id="endTime" value="11:00" required>
+                        </div>
+                        <div class="form-group">
+                            <label>预约用途</label>
+                            <input type="text" id="purpose" placeholder="请输入预约用途" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">确认预约</button>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('reserveForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const date = document.getElementById('reserveDate').value;
+                const startTime = document.getElementById('startTime').value;
+                const endTime = document.getElementById('endTime').value;
+                const purpose = document.getElementById('purpose').value;
+
+                const startDateTime = date + ' ' + startTime + ':00';
+                const endDateTime = date + ' ' + endTime + ':00';
+
+                try {
+                    const result = await api.post('/api/reservation', {
+                        classroomId: roomId,
+                        startTime: startDateTime,
+                        endTime: endDateTime,
+                        purpose: purpose
+                    });
+                    if (result.code === 200) {
+                        alert('预约成功！');
+                        modal.remove();
+                        loadFrequentClassrooms();
+                    } else {
+                        alert(result.message || '预约失败');
+                    }
+                } catch (error) {
+                    alert('预约失败：' + error.message);
+                }
+            });
+        }
+
+        loadFrequentClassrooms();
+    </script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - 校园空教室查询系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header admin-header">
+        <div class="container">
+            <h1>管理后台</h1>
+            <nav class="nav">
+                <a href="index.html">返回首页</a><a href="integration.html">摄像头与课表接入</a>
+                <span id="userInfo"></span>
+                <a href="#" id="logoutBtn">退出</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="admin-container">
+        <aside class="sidebar">
+            <div class="sidebar-caption">日常管理</div><ul class="sidebar-menu">
+                <li class="active" data-tab="users"><a href="#">用户管理</a></li>
+                <li data-tab="classrooms"><a href="#">教室管理</a></li>
+                <li data-tab="courses"><a href="#">课程管理</a></li>
+                <li data-tab="reservations"><a href="#">预约管理</a></li>
+            </ul>
+        </aside>
+
+        <main class="admin-content"><div class="hero"><div><span class="eyebrow">CAMPUS / ADMINISTRATION</span><h2>校园管理工作台</h2><p>维护基础信息，处理预约申请。</p></div><a href="integration.html" class="btn btn-secondary">设备与课表接入 →</a></div>
+            <div id="usersTab" class="tab-content active">
+                <div class="tab-header">
+                    <h2>用户管理</h2>
+                    <button class="btn btn-primary" onclick="refreshUsers()">刷新</button>
+                </div>
+                <div id="usersList" class="data-table-container"></div>
+            </div>
+
+            <div id="classroomsTab" class="tab-content">
+                <div class="tab-header">
+                    <h2>教室管理</h2>
+                    <button class="btn btn-primary" onclick="showClassroomModal()">添加教室</button>
+                </div>
+                <div id="classroomsList" class="data-table-container"></div>
+            </div>
+
+            <div id="coursesTab" class="tab-content">
+                <div class="tab-header">
+                    <h2>课程管理</h2>
+                    <a class="btn btn-primary" href="integration.html#imports">导入实际课表</a>
+                </div>
+                <p class="muted">下方为历史演示课表，不参与实际占用判断。请通过“摄像头与课表接入”导入真实课表。</p><div id="coursesList" class="data-table-container"></div>
+            </div>
+
+            <div id="reservationsTab" class="tab-content">
+                <div class="tab-header">
+                    <h2>预约管理</h2>
+                    <button class="btn btn-primary" onclick="loadReservations()">刷新</button>
+                </div>
+                <div id="reservationsList" class="data-table-container"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-label="编辑教室">
+            <button type="button" class="close" aria-label="关闭窗口">&times;</button>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        auth.checkAuth();
+        async function editClassroomById(id) { try { const r=await api.get("/api/classrooms/"+id); showClassroomModal(r.data); } catch(e) { alert(e.message); } }
+        if (!auth.isAdmin()) {
+            alert('无权限访问');
+            window.location.href = 'index.html';
+        }
+
+        document.querySelectorAll('.sidebar-menu li').forEach(li => {
+            li.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.querySelectorAll('.sidebar-menu li').forEach(l => l.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                const tabId = this.dataset.tab + 'Tab';
+                document.getElementById(tabId).classList.add('active');
+                loadTabData(this.dataset.tab);
+            });
+        });
+
+        function loadTabData(tab) {
+            switch(tab) {
+                case 'users': loadUsers(); break;
+                case 'classrooms': loadClassrooms(); break;
+                case 'courses': loadCourses(); break;
+                case 'reservations': loadReservations(); break;
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const result = await api.get('/api/admin/users');
+                if (result.code === 200) {
+                    renderUsers(result.data);
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('加载失败：' + error.message);
+            }
+        }
+
+        function renderUsers(users) {
+            const container = document.getElementById('usersList');
+            if (!users || users.length === 0) {
+                container.innerHTML = '<div class="empty">暂无用户</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>手机号</th>
+                            <th>角色</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${users.map(u => `
+                            <tr>
+                                <td>${u.id}</td>
+                                <td>${uiEscape(u.username)}</td>
+                                <td>${uiEscape(u.phone || '-')}</td>
+                                <td>${uiEscape(u.role)}</td>
+                                <td>${formatDateTime(u.createTime)}</td>
+                                <td>
+                                    ${u.role !== 'ADMIN' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">删除</button>` : '-'}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('确定要删除此用户吗？')) return;
+            try {
+                const result = await api.delete('/api/admin/users/' + id);
+                if (result.code === 200) {
+                    alert('删除成功');
+                    loadUsers();
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('删除失败：' + error.message);
+            }
+        }
+
+        async function loadClassrooms() {
+            try {
+                const result = await api.get('/api/admin/classrooms');
+                if (result.code === 200) {
+                    renderClassrooms(result.data);
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('加载失败：' + error.message);
+            }
+        }
+
+        function renderClassrooms(classrooms) {
+            const container = document.getElementById('classroomsList');
+            if (!classrooms || classrooms.length === 0) {
+                container.innerHTML = '<div class="empty">暂无教室</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>教室号</th>
+                            <th>教学楼</th>
+                            <th>楼层</th>
+                            <th>容量</th>
+                            <th>校区</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${classrooms.map(c => `
+                            <tr>
+                                <td>${c.id}</td>
+                                <td>${c.roomNumber}</td>
+                                <td>${uiEscape(c.building)}</td>
+                                <td>${c.floor}</td>
+                                <td>${c.capacity}</td>
+                                <td>${uiEscape(c.campus)}</td>
+                                <td>
+                                    <button class="btn btn-secondary btn-sm" onclick="editClassroomById(${c.id})">编辑</button>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteClassroom(${c.id})">删除</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function showClassroomModal(classroom) {
+            const modal = document.getElementById('modal');
+            const modalBody = document.getElementById('modalBody');
+            
+            modalBody.innerHTML = `
+                <h3>${classroom ? '编辑教室' : '添加教室'}</h3>
+                <form id="classroomForm">
+                    <div class="form-group">
+                        <label>教室号</label>
+                        <input type="text" id="roomNumber" value="${uiEscape(classroom ? classroom.roomNumber : '')}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>教学楼</label>
+                        <input type="text" id="building" value="${uiEscape(classroom ? classroom.building : '')}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>楼层</label>
+                        <input type="number" id="floor" value="${classroom ? classroom.floor : ''}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>容量</label>
+                        <input type="number" id="capacity" value="${classroom ? classroom.capacity : ''}" required>
+                    </div>
+                    <div class="form-group">
+                        <label>校区</label>
+                        <input id="campus" value="${uiEscape(classroom ? classroom.campus : '')}" placeholder="校区名称" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </form>
+            `;
+
+            modal.style.display = 'block';
+
+            document.getElementById('classroomForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const data = {
+                    roomNumber: document.getElementById('roomNumber').value,
+                    building: document.getElementById('building').value,
+                    floor: parseInt(document.getElementById('floor').value),
+                    capacity: parseInt(document.getElementById('capacity').value),
+                    campus: document.getElementById('campus').value
+                };
+
+                try {
+                    let result;
+                    if (classroom) {
+                        result = await api.put('/api/admin/classrooms/' + classroom.id, data);
+                    } else {
+                        result = await api.post('/api/admin/classrooms', data);
+                    }
+                    if (result.code === 200) {
+                        alert('保存成功');
+                        modal.style.display = 'none';
+                        loadClassrooms();
+                    } else {
+                        alert(result.message);
+                    }
+                } catch (error) {
+                    alert('保存失败：' + error.message);
+                }
+            });
+        }
+
+        function editClassroom(id, roomNumber, building, floor, capacity, campus) {
+            showClassroomModal({ id, roomNumber, building, floor, capacity, campus });
+        }
+
+        async function deleteClassroom(id) {
+            if (!confirm('确定要删除此教室吗？')) return;
+            try {
+                const result = await api.delete('/api/admin/classrooms/' + id);
+                if (result.code === 200) {
+                    alert('删除成功');
+                    loadClassrooms();
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('删除失败：' + error.message);
+            }
+        }
+
+        async function loadCourses() {
+            try {
+                const result = await api.get('/api/admin/courses');
+                if (result.code === 200) {
+                    renderCourses(result.data);
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('加载失败：' + error.message);
+            }
+        }
+
+        function renderCourses(courses) {
+            const container = document.getElementById('coursesList');
+            if (!courses || courses.length === 0) {
+                container.innerHTML = '<div class="empty">暂无课程</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>课程名称</th>
+                            <th>教室</th>
+                            <th>星期</th>
+                            <th>时间</th>
+                            <th>教师</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${courses.map(c => `
+                            <tr>
+                                <td>${c.id}</td>
+                                <td>${uiEscape(c.courseName)}</td>
+                                <td>${c.classroomName || c.classroomId}</td>
+                                <td>${getDayName(c.dayOfWeek)}</td>
+                                <td>${c.startTime} - ${c.endTime}</td>
+                                <td>${uiEscape(c.teacher || '-')}</td>
+                                <td>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteCourse(${c.id})">删除</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function getDayName(day) {
+            const days = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+            return days[day] || day;
+        }
+
+        async function deleteCourse(id) {
+            if (!confirm('确定要删除此课程吗？')) return;
+            try {
+                const result = await api.delete('/api/admin/courses/' + id);
+                if (result.code === 200) {
+                    alert('删除成功');
+                    loadCourses();
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('删除失败：' + error.message);
+            }
+        }
+
+        async function loadReservations() {
+            try {
+                const result = await api.get('/api/admin/reservations');
+                if (result.code === 200) {
+                    renderReservations(result.data);
+                } else {
+                    alert(result.message);
+                }
+            } catch (error) {
+                alert('加载失败：' + error.message);
+            }
+        }
+
+        function renderReservations(reservations) {
+            const container = document.getElementById('reservationsList');
+            if (!reservations || reservations.length === 0) {
+                container.innerHTML = '<div class="empty">暂无预约</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户</th>
+                            <th>教室</th>
+                            <th>时间</th>
+                            <th>用途</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${reservations.map(r => `
+                            <tr>
+                                <td>${r.id}</td>
+                                <td>${uiEscape(r.username)}</td>
+                                <td>${r.building}${r.roomNumber}</td>
+                                <td>${formatDateTime(r.startTime)} - ${formatDateTime(r.endTime)}</td>
+                                <td>${uiEscape(r.purpose)}</td>
+                                <td>${uiEscape(r.status)}</td>
+                                <td>
+                                    ${r.status === 'PENDING' ? `
+                                        <button class="btn btn-success btn-sm" onclick="approveReservation(${r.id})">通过</button>
+                                        <button class="btn btn-warning btn-sm" onclick="rejectReservation(${r.id})">拒绝</button>
+                                    ` : '-'}
+                                    <button class="btn btn-danger btn-sm" onclick="deleteReservation(${r.id})">删除</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        async function deleteReservation(id) {
+            if (!confirm('确定要删除此预约吗？')) return;
+            try {
+                const result = await api.delete('/api/admin/reservations/' + id);
+                if (result.code === 200) {
+                    alert('删除成功');
+                    loadReservations();
+                } else {
+                    alert('删除失败：' + result.message);
+                }
+            } catch (error) {
+                alert('删除失败：' + error.message);
+            }
+        }
+
+        async function approveReservation(id) {
+            if (!confirm('确定要通过此预约吗？')) return;
+            try {
+                const result = await api.put('/api/admin/reservations/' + id + '/approve');
+                if (result.code === 200) {
+                    alert('审核通过');
+                    loadReservations();
+                } else {
+                    alert('操作失败：' + result.message);
+                }
+            } catch (error) {
+                alert('操作失败：' + error.message);
+            }
+        }
+
+        async function rejectReservation(id) {
+            if (!confirm('确定要拒绝此预约吗？')) return;
+            try {
+                const result = await api.put('/api/admin/reservations/' + id + '/reject');
+                if (result.code === 200) {
+                    alert('已拒绝');
+                    loadReservations();
+                } else {
+                    alert('操作失败：' + result.message);
+                }
+            } catch (error) {
+                alert('操作失败：' + error.message);
+            }
+        }
+
+        function formatDateTime(dateTime) {
+            if (!dateTime) return '';
+            const date = new Date(dateTime);
+            return date.toLocaleString('zh-CN');
+        }
+
+        function refreshUsers() {
+            loadUsers();
+        }
+
+        document.querySelector('.close').addEventListener('click', function() {
+            document.getElementById('modal').style.display = 'none';
+        });
+
+        window.addEventListener('click', function(e) {
+            if (e.target == document.getElementById('modal')) {
+                document.getElementById('modal').style.display = 'none';
+            }
+        });
+
+        loadUsers();
+    </script>
+</body>
+</html>

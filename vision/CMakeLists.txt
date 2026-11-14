@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.15)
+project(classroom_vision LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(OpenCV_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/opencv/build/x64/vc15/lib" CACHE PATH "OpenCV SDK")
+find_package(OpenCV 3.4 REQUIRED)
+add_executable(face_detection src/face_detection.cpp)
+target_include_directories(face_detection PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(face_detection PRIVATE ${OpenCV_LIBS} winhttp)
+if(MSVC)
+  target_compile_options(face_detection PRIVATE /utf-8)
+endif()
+add_custom_command(TARGET face_detection POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:opencv_world>" "$<TARGET_FILE_DIR:face_detection>")

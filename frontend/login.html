@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 校园空教室查询系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-box">
+            <h1>校园空教室查询系统</h1>
+            <h2>欢迎回来</h2><p class="muted">登录后预约教室，安排你的学习时间。</p><p id="loginMessage" role="alert" class="form-message"></p>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary">登录</button>
+                <div class="form-footer">
+                    <span>还没有账号？</span>
+                    <a href="register.html">立即注册</a>
+                </div>
+            </form>
+            <div class="back-home">
+                <a href="index.html">返回首页</a>
+            </div>
+        </div>
+    </div>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const button = this.querySelector("button[type=submit]");
+            button.disabled = true;
+            document.getElementById("loginMessage").textContent = "正在登录…";
+            try {
+                const result = await api.post('/api/user/login', { username, password });
+                if (result.code === 200) {
+                    localStorage.setItem('token', result.data.token);
+                    localStorage.setItem('username', result.data.username);
+                    localStorage.setItem('role', result.data.role);
+                    localStorage.setItem('userId', result.data.userId);
+
+                    if (result.data.role === 'ADMIN') {
+                        window.location.href = 'admin.html';
+                    } else {
+                        window.location.href = 'index.html';
+                    }
+                } else {
+                    document.getElementById('loginMessage').textContent = result.message || '登录失败';
+                }
+            } catch (error) {
+                document.getElementById('loginMessage').textContent = error.message;
+            } finally { button.disabled = false; }
+        });
+    </script>
+</body>
+</html>
