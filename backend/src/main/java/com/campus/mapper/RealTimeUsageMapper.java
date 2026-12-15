@@ -11,8 +11,23 @@ public interface RealTimeUsageMapper {
     @Select("SELECT * FROM real_time_usage WHERE classroom_id = #{classroomId} ORDER BY update_time DESC, id DESC LIMIT 1")
     RealTimeUsage findByClassroomId(Long classroomId);
 
-    @Select("SELECT * FROM real_time_usage")
-    List<RealTimeUsage> findAll();
+    // Legacy databases may have more than one observation per classroom.
+    @Select("""
+            <script>
+            SELECT id, classroom_id, current_count, update_time
+            FROM (
+                SELECT id, classroom_id, current_count, update_time,
+                       ROW_NUMBER() OVER (PARTITION BY classroom_id ORDER BY update_time DESC, id DESC) AS usage_rank
+                FROM real_time_usage
+                WHERE classroom_id IN
+                <foreach collection="classroomIds" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            ) ranked
+            WHERE usage_rank = 1
+            </script>
+            """)
+    List<RealTimeUsage> findLatestByClassroomIds(@Param("classroomIds") List<Long> classroomIds);
 
     @Insert("INSERT INTO real_time_usage(classroom_id, current_count) VALUES(#{classroomId}, #{currentCount})")
     @Options(useGeneratedKeys = true, keyProperty = "id")

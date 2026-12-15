@@ -18,10 +18,7 @@ public interface ClassroomMapper {
     Classroom findByRoomNumber(String roomNumber);
 
     @Select("<script>" +
-            "SELECT c.*, COALESCE(r.current_count, 0) as current_count " +
-            "FROM classroom c " +
-            "LEFT JOIN real_time_usage r ON c.id = r.classroom_id " +
-            "WHERE 1=1 " +
+            "SELECT c.* FROM classroom c WHERE 1=1 " +
             "<if test='campus != null and campus != \"\"'> AND c.campus = #{campus} </if>" +
             "<if test='building != null and building != \"\"'> AND c.building = #{building} </if>" +
             "<if test='floor != null'> AND c.floor = #{floor} </if>" +

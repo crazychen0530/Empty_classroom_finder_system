@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalTime;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import com.campus.mapper.CameraMapper;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,24 +36,30 @@ public class ClassroomService {
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
 
+    private static final long COUNT_FRESHNESS_SECONDS = 120;
     private static final String PEOPLE_COUNT_KEY = "classrooms:count:v2:";
     @Autowired private CameraMapper cameraMapper;
     @Autowired private JdbcTemplate jdbc;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ClassroomService.class);
 
     public void attachCounts(List<Classroom> rooms) {
-        Map<Long, RealTimeUsage> usage = realTimeUsageMapper.findAll().stream()
-                .collect(Collectors.toMap(RealTimeUsage::getClassroomId, u -> u, (a,b) -> a.getId() > b.getId() ? a : b));
-        java.util.Set<Long> covered=new java.util.HashSet<>(jdbc.queryForList("SELECT DISTINCT r.classroom_id FROM schedule_rule r JOIN academic_term t ON t.id=r.term_id WHERE CURDATE()>=t.start_date AND CURDATE()<DATE_ADD(t.start_date,INTERVAL (t.weeks*7) DAY)",Long.class));
+        if (rooms.isEmpty()) return;
+
+        List<Long> classroomIds = rooms.stream().map(Classroom::getId).distinct().toList();
+        Map<Long, RealTimeUsage> usage = realTimeUsageMapper.findLatestByClassroomIds(classroomIds).stream()
+                .collect(Collectors.toMap(RealTimeUsage::getClassroomId, u -> u));
+        Set<Long> covered = new HashSet<>(jdbc.queryForList("SELECT DISTINCT r.classroom_id FROM schedule_rule r JOIN academic_term t ON t.id=r.term_id WHERE CURDATE()>=t.start_date AND CURDATE()<DATE_ADD(t.start_date,INTERVAL (t.weeks*7) DAY)", Long.class));
+        LocalDateTime cutoff = LocalDateTime.now().minusSeconds(COUNT_FRESHNESS_SECONDS);
         for (Classroom room : rooms) {
             room.setScheduleKnown(covered.contains(room.getId()));
             RealTimeUsage u = usage.get(room.getId());
             room.setCountUpdatedAt(u == null ? null : u.getUpdateTime());
-            room.setCurrentCount(isFresh(u) ? u.getCurrentCount() : null);
+            room.setCurrentCount(isFresh(u, cutoff) ? u.getCurrentCount() : null);
         }
     }
-    private boolean isFresh(RealTimeUsage u) {
-        return u != null && u.getUpdateTime() != null && u.getUpdateTime().isAfter(LocalDateTime.now().minusSeconds(120));
+
+    private boolean isFresh(RealTimeUsage usage, LocalDateTime cutoff) {
+        return usage != null && usage.getUpdateTime() != null && usage.getUpdateTime().isAfter(cutoff);
     }
 
     public List<Classroom> findAll() {
@@ -79,9 +87,9 @@ public class ClassroomService {
             return classrooms;
         }
 
-        List<Long> occupiedIds = jdbc.queryForList("SELECT DISTINCT classroom_id FROM schedule_event WHERE start_time <= NOW() AND end_time > NOW()",Long.class);
+        Set<Long> occupiedIds = new HashSet<>(jdbc.queryForList("SELECT DISTINCT classroom_id FROM schedule_event WHERE start_time <= NOW() AND end_time > NOW()", Long.class));
         classrooms.removeIf(c -> occupiedIds.contains(c.getId()));
-        List<Long> reserved = jdbc.queryForList("SELECT DISTINCT classroom_id FROM reservation WHERE status IN ('PENDING','APPROVED','CONFIRMED') AND start_time <= NOW() AND end_time > NOW()", Long.class);
+        Set<Long> reserved = new HashSet<>(jdbc.queryForList("SELECT DISTINCT classroom_id FROM reservation WHERE status IN ('PENDING','APPROVED','CONFIRMED') AND start_time <= NOW() AND end_time > NOW()", Long.class));
         classrooms.removeIf(c -> reserved.contains(c.getId()));
         attachCounts(classrooms);
         if (maxOccupancyRate != null) {
@@ -129,7 +137,7 @@ public class ClassroomService {
             if (cached != null) return Integer.valueOf(cached);
         } catch (RuntimeException e) { log.warn("Redis unavailable; using database counts"); }
         RealTimeUsage usage = realTimeUsageMapper.findByClassroomId(room.getId());
-        return isFresh(usage) ? usage.getCurrentCount() : null;
+        return isFresh(usage, LocalDateTime.now().minusSeconds(COUNT_FRESHNESS_SECONDS)) ? usage.getCurrentCount() : null;
     }
 
     @Transactional
@@ -161,7 +169,7 @@ public class ClassroomService {
         cameraMapper.updateCount(room.getId(), count);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() {
-                try { redisTemplate.opsForValue().set(PEOPLE_COUNT_KEY + roomNumber, count.toString(), 120, TimeUnit.SECONDS); }
+                try { redisTemplate.opsForValue().set(PEOPLE_COUNT_KEY + roomNumber, count.toString(), COUNT_FRESHNESS_SECONDS, TimeUnit.SECONDS); }
                 catch (RuntimeException e) { log.warn("Count saved in MySQL; Redis cache write failed"); }
             }
         });
